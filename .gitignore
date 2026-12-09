@@ -1,0 +1,18 @@
+# ไฟล์ที่สร้างขณะติดตั้ง/ใช้งาน (มีรหัสผ่านหรือข้อมูลผู้ใช้)
+/config/config.php
+/config/app.key
+/config/*.tmp
+/storage/installed.lock
+/storage/sessions/*
+/storage/logs/*
+/storage/cache/
+/storage/backups/
+/storage/tmp/
+/uploads/*
+!/storage/sessions/.gitkeep
+!/storage/logs/.gitkeep
+!/uploads/.gitkeep
+!/uploads/.htaccess
+*.tmp
+.DS_Store
+Thumbs.db
