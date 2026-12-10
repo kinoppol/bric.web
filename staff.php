@@ -61,7 +61,7 @@ page_hero($heading, $sel ? [['บุคลากร', url('staff.php')], [$sel['
     <section class="staff-sec">
       <?php if (!$sel): ?><h2><?= e($gr['name']) ?></h2><?php endif; ?>
       <?php if ($lead && count($list) > 1 && $q === ''): $top = array_shift($list); ?>
-        <div class="people lead" style="margin-bottom:20px"><?= staff_card($top) ?></div>
+        <div class="people lead top" style="margin-bottom:20px"><?= staff_card($top) ?></div>
       <?php endif; ?>
       <div class="people<?= $lead ? ' lead' : '' ?>">
         <?php foreach ($list as $s) echo staff_card($s); ?>
