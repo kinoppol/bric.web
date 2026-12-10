@@ -435,6 +435,8 @@ final class LegacySite
                     $walk($c);
                 } elseif ($tag === 'br') {
                     $out[] = "\n";
+                } elseif ($tag === 'table' && ($t = self::tableToText($c, $base)) !== null) {
+                    $out[] = "\n\n" . $t . "\n\n";
                 } elseif (in_array($tag, ['td', 'th'], true)) {
                     $walk($c);
                     $out[] = ' · ';
@@ -455,6 +457,92 @@ final class LegacySite
         $text = preg_replace('/^- *\n/m', '', $text) ?? $text;
         $text = preg_replace("/\n{3,}/", "\n\n", $text) ?? $text;
         return [mb_substr(trim($text), 0, 60000), $first];
+    }
+
+    /**
+     * ตารางข้อมูล → ข้อความตาราง "| ช่อง | ช่อง |" (รองรับ colspan/rowspan โดยเติมช่องว่าง)
+     * คืน null สำหรับตารางจัดหน้า (คอลัมน์เดียว หรือมีตารางซ้อน) ให้แปลงแบบเนื้อหาปกติ
+     */
+    private static function tableToText(DOMElement $table, string $base): ?string
+    {
+        if ($table->getElementsByTagName('table')->length) {
+            return null;
+        }
+        $rows = [];
+        $isHead = [];
+        $spans = [];   // คอลัมน์ => [จำนวนแถวที่เหลือ]
+        foreach ((new DOMXPath($table->ownerDocument))->query('./tr|./*/tr', $table) as $tr) {
+            $row = [];
+            $col = 0;
+            $allTh = true;
+            $inHead = strtolower($tr->parentNode?->nodeName ?? '') === 'thead';
+            foreach ($tr->childNodes as $cell) {
+                if (!$cell instanceof DOMElement || !in_array(strtolower($cell->tagName), ['td', 'th'], true)) {
+                    continue;
+                }
+                while (($spans[$col] ?? 0) > 0) {
+                    $spans[$col]--;
+                    $row[] = '';
+                    $col++;
+                }
+                $allTh = $allTh && strtolower($cell->tagName) === 'th';
+                [$text] = self::nodeToText($cell, $base);
+                if (str_contains($text, '## ')) {
+                    return null;   // มีหัวข้อในช่อง = ตารางจัดหน้า
+                }
+                $text = trim(preg_replace('/\s*\n\s*/u', ' <br> ', str_replace('|', '/', $text)) ?? '');
+                $text = preg_replace('/^!\[([^\]]*)\]/u', '[ภาพ: $1]', $text) ?? $text;
+                if ($text === '' && preg_match('/^[\s\x{00A0}]*[-–—][\s\x{00A0}]*$/u', $cell->textContent)) {
+                    $text = '-';   // ช่องที่ใส่ขีดไว้ (ตัวแปลงข้อความตัดทิ้งเพราะคล้ายรายการว่าง)
+                }
+                $cs = max(1, min(20, (int) $cell->getAttribute('colspan')));
+                $rs = max(1, min(200, (int) $cell->getAttribute('rowspan')));
+                for ($k = 0; $k < $cs; $k++) {
+                    $row[] = $k === 0 ? $text : '';
+                    if ($rs > 1) {
+                        $spans[$col] = $rs - 1;
+                    }
+                    $col++;
+                }
+            }
+            while (($spans[$col] ?? 0) > 0) {   // rowspan ที่ค้างอยู่ท้ายแถว
+                $spans[$col]--;
+                $row[] = '';
+                $col++;
+            }
+            if (implode('', $row) === '') {
+                continue;
+            }
+            $rows[] = $row;
+            $isHead[] = $inHead || ($allTh && $row !== []);
+        }
+        $cols = $rows ? max(array_map('count', $rows)) : 0;
+        // ตัดคอลัมน์ที่ว่างทุกแถว (เกิดจาก colspan/rowspan)
+        $keep = array_values(array_filter(range(0, max(0, $cols - 1)), function (int $k) use ($rows): bool {
+            foreach ($rows as $r) {
+                if (($r[$k] ?? '') !== '') {
+                    return true;
+                }
+            }
+            return false;
+        }));
+        $rows = array_map(fn(array $r) => array_map(fn(int $k) => $r[$k] ?? '', $keep), $rows);
+        $cols = count($keep);
+        if ($cols < 2 || count($rows) < 2) {
+            return null;   // ตารางจัดหน้า
+        }
+        $head = 0;
+        while ($head < count($rows) && $isHead[$head]) {
+            $head++;
+        }
+        $lines = [];
+        foreach ($rows as $i => $row) {
+            $lines[] = '| ' . implode(' | ', array_pad($row, $cols, '')) . ' |';
+            if ($head && $i === $head - 1 && $head < count($rows)) {
+                $lines[] = '|' . str_repeat(' --- |', $cols);
+            }
+        }
+        return implode("\n", $lines);
     }
 
     /** HTML สั้นๆ → ข้อความล้วน (ใช้กับคำอธิบายในฟีด) */
@@ -662,6 +750,32 @@ final class LegacySite
         }
         $id = Database::insert('pages', ['title' => mb_substr($p['title'], 0, 255), 'slug' => $slug, 'body' => $p['text'], 'is_published' => 0, 'source_ref' => $ref]);
         return ['status' => 'added', 'id' => $id, 'warnings' => $p['warnings']];
+    }
+
+    /**
+     * นำเข้าหน้าที่เคยนำเข้าแล้วซ้ำด้วยตัวแปลงปัจจุบัน (เช่น ให้ตารางแสดงเป็นตาราง)
+     * แทนที่เฉพาะเมื่อเนื้อหาเดิม "ตัวอักษรเท่ากัน" กับที่นำเข้าใหม่ — ถ้าผู้ดูแลแก้ข้อความไว้จะไม่ทับ
+     * @return string updated | same | edited
+     */
+    public static function refreshPage(int $id, string $path): string
+    {
+        $old = (string) Database::value('SELECT body FROM pages WHERE id = ?', [$id]);
+        $new = self::page($path)['text'];
+        if ($new === $old) {
+            return 'same';
+        }
+        // เทียบเฉพาะตัวอักษร (ไม่นับช่องว่าง เส้นตาราง ตัวคั่น) และไม่นับลิงก์ไฟล์ที่ทำสำเนาไว้
+        $key = function (string $s): string {
+            $s = preg_replace('~\]\([^)]*\)~u', ']', $s) ?? $s;
+            $s = preg_replace('/!\[|\[ภาพ: ?/u', '[', $s) ?? $s;
+            $s = str_replace('<br>', '', $s);
+            return preg_replace('/[\s|·\-:]+/u', '', $s) ?? $s;
+        };
+        if ($key($new) !== $key($old)) {
+            return 'edited';
+        }
+        Database::update('pages', ['body' => $new], $id);
+        return 'updated';
     }
 
     /** เนื้อหาตัวอย่างที่ตัวติดตั้งใส่ไว้ (ยังไม่ได้แก้ไข) */

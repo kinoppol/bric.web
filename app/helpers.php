@@ -187,6 +187,8 @@ function text_to_html(string $text): string
             if ($rest !== '') {
                 $out .= text_to_html($rest);   // ส่วนที่เหลือใต้หัวข้อ (ย่อหน้า/รายการ)
             }
+        } elseif (count(array_filter($lines, fn($l) => !str_starts_with(ltrim($l), '|'))) === 0) {
+            $out .= table_text_to_html($lines, $link);
         } elseif (count(array_filter($lines, fn($l) => !str_starts_with(ltrim($l), '- '))) === 0) {
             $out .= '<ul>' . implode('', array_map(fn($l) => '<li>' . $link(e(substr(ltrim($l), 2))) . '</li>', $lines)) . '</ul>';
         } else {
@@ -194,6 +196,47 @@ function text_to_html(string $text): string
         }
     }
     return $out;
+}
+
+/**
+ * ตารางแบบข้อความ: ทุกบรรทัดขึ้นต้นด้วย "|" เช่น "| รายการ | จำนวน |"
+ * บรรทัดคั่น "|---|---|" ใต้แถวแรก = แถวแรกเป็นหัวตาราง · ช่องตัวเลขชิดขวา
+ * @param list<string> $lines
+ */
+function table_text_to_html(array $lines, callable $link): string
+{
+    $rows = [];
+    $head = 0;
+    foreach ($lines as $l) {
+        $cells = array_map('trim', explode('|', trim(trim($l), '|')));
+        if (count(array_filter($cells, fn($c) => !preg_match('/^:?-{3,}:?$/', $c))) === 0) {
+            $head = count($rows);   // แถวก่อนบรรทัดคั่นเป็นหัวตาราง
+            continue;
+        }
+        $rows[] = $cells;
+    }
+    $cols = max(array_map('count', $rows ?: [[]]));
+    $h = '<div class="tbl-wrap"><table class="rich-tbl">';
+    foreach ($rows as $i => $cells) {
+        if ($i === 0 && $head) {
+            $h .= '<thead>';
+        } elseif ($i === $head) {
+            $h .= '<tbody>';
+        }
+        $tag = $i < $head ? 'th' : 'td';
+        $h .= '<tr>';
+        for ($c = 0; $c < $cols; $c++) {
+            $v = $cells[$c] ?? '';
+            $num = $v !== '' && preg_match('/^[-+(]?\d{1,3}(,\d{3})*(\.\d+)?\)?%?$/', $v) && preg_match('/[,.]\d/', $v) ? ' class="n"' : '';
+            $cell = str_replace(' &lt;br&gt; ', '<br>', $link(e($v)));   // "<br>" ในช่อง = ขึ้นบรรทัดใหม่
+            $h .= '<' . $tag . $num . ($tag === 'th' ? ' scope="col"' : '') . '>' . $cell . '</' . $tag . '>';
+        }
+        $h .= '</tr>';
+        if ($head && $i === $head - 1) {
+            $h .= '</thead>';
+        }
+    }
+    return $h . ($head < count($rows) ? '</tbody>' : '') . '</table></div>';
 }
 
 /** slug ภาษาอังกฤษ/ตัวเลข สำหรับ URL */
