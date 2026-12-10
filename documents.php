@@ -58,10 +58,10 @@ page_hero($heading, $sel ? [['เอกสารเผยแพร่', url('doc
         <table class="doc-table">
           <thead><tr><th scope="col">เอกสาร</th><th scope="col" class="y">ปี</th><th scope="col" class="a"><span class="sr">เปิด</span></th></tr></thead>
           <tbody>
-          <?php foreach ($byCat[$cat['id']] as $d): [$kl, $kc] = document_kind($d); $href = document_href($d); ?>
+          <?php foreach ($byCat[$cat['id']] as $d): $href = document_href($d); ?>
             <tr>
-              <td><span class="doc-k" style="--k:<?= e($kc) ?>;display:inline-block;margin-right:10px;vertical-align:middle"><?= e($kl) ?></span><?= e($d['title']) ?>
-                <?php if ($d['file'] && $d['downloads']): ?><span class="small" style="color:var(--mute)"> · ดาวน์โหลด <?= number_format((int) $d['downloads']) ?> ครั้ง</span><?php endif; ?></td>
+              <td><span class="doc-t"><?= document_icon($d) ?><span><?= e($d['title']) ?>
+                <?php if ($d['file'] && $d['downloads']): ?><span class="small" style="color:var(--mute)"> · ดาวน์โหลด <?= number_format((int) $d['downloads']) ?> ครั้ง</span><?php endif; ?></span></span></td>
               <td class="y"><?= e($d['year'] ?: '–') ?></td>
               <td class="a"><a class="open" href="<?= e($href) ?>"<?= ext_attr($href, true) ?>>เปิดเอกสาร <span aria-hidden="true">↗</span></a></td>
             </tr>

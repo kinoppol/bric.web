@@ -216,8 +216,8 @@ require BASE_PATH . '/app/views/header.php';
     <div class="panel">
       <div class="panel-h"><h2>เอกสารเผยแพร่</h2><a href="<?= e(url('documents.php')) ?>">ทั้งหมด →</a></div>
       <ul class="doc-list">
-        <?php foreach ($docs as $d): [$kl, $kc] = document_kind($d); ?>
-          <li><a href="<?= e(document_href($d)) ?>" target="_blank" rel="noopener"><span class="doc-k" style="--k:<?= e($kc) ?>"><?= e($kl) ?></span><span><b><?= e($d['title']) ?></b><small><?= e($d['cat_name']) ?><?= $d['year'] ? ' · ' . e($d['year']) : '' ?></small></span></a></li>
+        <?php foreach ($docs as $d): ?>
+          <li><a href="<?= e(document_href($d)) ?>" target="_blank" rel="noopener"><?= document_icon($d) ?><span><b><?= e($d['title']) ?></b><small><?= e($d['cat_name']) ?><?= $d['year'] ? ' · ' . e($d['year']) : '' ?></small></span></a></li>
         <?php endforeach; ?>
       </ul>
     </div>
