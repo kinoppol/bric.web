@@ -44,7 +44,7 @@ $chev = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="cur
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="<?= e(url('assets/site.css')) ?>?v=b13">
+<link rel="stylesheet" href="<?= e(url('assets/site.css')) ?>?v=b14">
 <style>:root{--p:<?= e($primary) ?>;--a:<?= e($accent) ?>}</style>
 <link rel="icon" type="image/png" sizes="128x128" href="<?= e(url('assets/bric/favicon.png')) ?>"><link rel="apple-touch-icon" href="<?= e(url('assets/bric/logo-full.jpg')) ?>">
 </head>
