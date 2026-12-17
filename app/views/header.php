@@ -52,8 +52,9 @@ $chev = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="cur
 <?php if ($nav === 'home' && Settings::get('intro_enabled', '1') === '1'):
     $introAlways = Settings::get('intro_always') === '1';
     $introTag = Settings::get('intro_tagline') ?: Settings::get('motto'); ?>
-<script>(function(h){var show=true;try{var always=<?= $introAlways ? 'true' : 'false' ?>,nav=(performance.getEntriesByType('navigation')[0]||{}).type,r=document.referrer,inside=false;try{inside=!!r&&new URL(r).host===location.host}catch(e){}
-/* แสดงเมื่อเข้ามาจากภายนอก/พิมพ์ที่อยู่เอง/กดรีเฟรช/?intro=1 — ไม่แสดงซ้ำเมื่อกดกลับมาหน้าแรกจากหน้าอื่นในเว็บ (เว้นแต่ตั้งค่า "แสดงทุกครั้ง") */
+<script>(function(h){var show=true;try{var always=<?= $introAlways ? 'true' : 'false' ?>,nav=(performance.getEntriesByType('navigation')[0]||{}).type,r=document.referrer,inside=false;try{var base=new URL(<?= json_encode(url(''), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>,location.href).href;inside=!!r&&r.indexOf(base)===0}catch(e){}
+/* "ภายใน" = หน้าที่อยู่ใต้ URL ของเว็บนี้เท่านั้น (เช่น /web/) — การ redirect จากหน้าอื่นในโดเมนเดียวกันจึงยังเห็นฉากเปิด
+   แสดงเมื่อเข้ามาจากภายนอก/พิมพ์ที่อยู่เอง/กดรีเฟรช/?intro=1 — ไม่แสดงซ้ำเมื่อกดกลับมาหน้าแรกจากหน้าอื่นในเว็บ (เว้นแต่ตั้งค่า "แสดงทุกครั้ง") */
 show=always||/[?&]intro=1/.test(location.search)||nav==='reload'||!inside}catch(e){}h.classList.add(show?'intro-on':'intro-seen')})(document.documentElement)</script>
 <div class="intro" id="intro" aria-hidden="true">
   <div class="intro-door up"></div><div class="intro-door down"></div>
