@@ -2,4 +2,5 @@
 <FilesMatch "\.(php\d?|phtml|phar|pl|py|cgi|sh|html?)$">
     Require all denied
 </FilesMatch>
-Options -Indexes -ExecCGI
+# ไม่ใช้ -ExecCGI เพราะโฮสต์ส่วนใหญ่ไม่อนุญาต Options นี้ใน .htaccess (ทำให้ทั้งโฟลเดอร์เป็น HTTP 500) — FilesMatch ข้างบนกันสคริปต์ไว้แล้ว
+Options -Indexes
