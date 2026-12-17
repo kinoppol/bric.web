@@ -6,6 +6,8 @@ declare(strict_types=1);
  * ถ้ายังไม่ได้ติดตั้ง จะพาไปหน้า install.php อัตโนมัติ
  */
 
+require_once __DIR__ . '/preflight.php';   // PHP/ส่วนขยายไม่พร้อม หรือ fatal error → แสดงสาเหตุแทนหน้าขาว
+
 define('BASE_PATH', dirname(__DIR__));
 
 error_reporting(E_ALL);
@@ -44,7 +46,11 @@ Database::configure($config['db']);
 set_exception_handler(function (Throwable $ex): void {
     log_error(get_class($ex) . ': ' . $ex->getMessage() . ' @ ' . $ex->getFile() . ':' . $ex->getLine());
     $debug = !empty($GLOBALS['config']['app']['debug']);
-    abort(500, $debug ? $ex->getMessage() : 'ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง');
+    abort(500, match (true) {
+        $debug                          => $ex->getMessage(),
+        $ex instanceof PDOException     => 'เชื่อมต่อฐานข้อมูลไม่ได้ — ผู้ดูแลระบบ: ตรวจค่า db ใน config/config.php หรือสถานะ MariaDB (รายละเอียดใน storage/logs)',
+        default                         => 'ระบบขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง',
+    });
 });
 
 Auth::startSession();

@@ -156,6 +156,8 @@ echo "== upstream"; sudo -u $WEB git -c safe.directory=$APP -C $APP rev-parse --
 ## โครงสร้างไฟล์
 ```
 install.php                ตัวติดตั้ง (รันซ้ำได้)
+app/preflight.php          ตรวจ PHP 8.2+/ส่วนขยายก่อนโหลดระบบ และแสดงสาเหตุแทนหน้าขาว HTTP 500
+app/entry/                 ตัวจริงของ index.php และ install.php (ไฟล์ที่รากเป็นตัวเรียกที่ PHP รุ่นเก่าอ่านได้)
 index.php news.php news_view.php page.php units.php unit.php
 staff.php documents.php document.php contact.php            หน้าเว็บสาธารณะ
 admin/                     ระบบจัดการ (ข่าว หน้าเว็บ เมนู เอกสาร บุคลากร ลิงก์ ข้อความ ป๊อปอัพ หน่วยงาน ผู้ใช้ ตั้งค่า Migrations)
