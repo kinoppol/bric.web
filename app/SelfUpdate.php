@@ -199,6 +199,38 @@ final class SelfUpdate
         };
     }
 
+    /* ------------------------------ กันรันซ้อน ------------------------------ */
+
+    /**
+     * จองสิทธิ์รัน git แต่เพียงผู้เดียว (กันสองแท็บ/สองคนกดพร้อมกันจน git ชน .git/index.lock)
+     * @return resource|null  null = มีการตรวจ/อัปเดตอื่นกำลังทำงานอยู่
+     */
+    public function lock()
+    {
+        $dir = $this->root . '/storage/logs';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+        $h = @fopen($dir . '/self-update.lock', 'c');
+        if ($h === false) {
+            return null;
+        }
+        if (!flock($h, LOCK_EX | LOCK_NB)) {
+            fclose($h);
+            return null;
+        }
+        return $h;   // ปล่อยเองเมื่อจบคำขอ หรือเรียก unlock()
+    }
+
+    /** @param resource|null $h */
+    public function unlock($h): void
+    {
+        if (is_resource($h)) {
+            flock($h, LOCK_UN);
+            fclose($h);
+        }
+    }
+
     /* ------------------------------ ประวัติ ------------------------------ */
 
     public function log(array $entry): void
@@ -238,7 +270,11 @@ final class SelfUpdate
     /** รันคำสั่งแบบ array (ไม่ผ่าน shell) พร้อมจำกัดเวลา */
     private static function run(array $argv, int $timeout, string $cwd, array $env = []): array
     {
-        $tmp = tempnam(sys_get_temp_dir(), 'upd');
+        // open_basedir อาจไม่ครอบคลุมโฟลเดอร์ temp ของระบบ → ใช้ storage/logs แทน
+        $tmp = @tempnam(sys_get_temp_dir(), 'upd') ?: @tempnam($cwd . '/storage/logs', 'upd');
+        if ($tmp === false) {
+            return ['code' => -1, 'out' => 'สร้างไฟล์ชั่วคราวไม่ได้ (ตรวจ open_basedir / สิทธิ์เขียน storage/logs)', 'timeout' => false];
+        }
         $proc = @proc_open($argv, [0 => ['pipe', 'r'], 1 => ['file', $tmp, 'w'], 2 => ['redirect', 1]], $pipes, $cwd, array_merge(getenv(), $env));
         if (!is_resource($proc)) {
             @unlink($tmp);

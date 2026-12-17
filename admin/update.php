@@ -19,27 +19,29 @@ function update_step(SelfUpdate $upd, string $step, array $me): array
 {
     switch ($step) {
         case 'check':
-            $r = $upd->check();
+            $r = without_session(fn() => $upd->check());
             $_SESSION['upd_result'] = $r['ok']
                 ? ['type' => 'check', 'ok' => true, 'commits' => $r['commits']]
                 : ['type' => 'check', 'ok' => false, 'error' => $r['error'], 'output' => $r['output'] ?? ''];
             return $r['ok'] ? ['ok' => true, 'msg' => $r['commits'] ? 'พบรุ่นใหม่ ' . count($r['commits']) . ' รายการ' : 'ใช้รุ่นล่าสุดอยู่แล้ว'] : $r;
         case 'fetch':
-            $r = $upd->fetch();
+            [$r, $c] = without_session(function () use ($upd) {
+                $r = $upd->fetch();
+                return [$r, $r['ok'] ? $upd->check() : null];   // fetch ซ้ำเร็วมาก (ไม่มีข้อมูลใหม่) แล้วนับ commit
+            });
             $_SESSION['upd_run'] = ['output' => $r['output']];
             if ($r['ok']) {
-                $c = $upd->check();   // fetch ซ้ำเร็วมาก (ไม่มีข้อมูลใหม่) แล้วนับ commit
                 $n = $c['ok'] ? count($c['commits']) : 0;
                 $_SESSION['upd_run']['count'] = $n;
                 return ['ok' => true, 'msg' => $n ? 'รุ่นใหม่ ' . $n . ' รายการ' : 'ไม่มีรุ่นใหม่ (ติดตั้งซ้ำรุ่นเดิม)'];
             }
             return update_fail($upd, $me, $r['error'], $r['output']);
         case 'reset':
-            $r = $upd->reset();
+            $r = without_session(fn() => $upd->reset());
             $_SESSION['upd_run'] = ['from' => $r['from'], 'to' => $r['to'], 'output' => ($_SESSION['upd_run']['output'] ?? '') . $r['output']] + ($_SESSION['upd_run'] ?? []);
             return $r['ok'] ? ['ok' => true, 'msg' => $r['from'] . ' → ' . $r['to']] : update_fail($upd, $me, $r['error'], $r['output']);
         case 'migrate':
-            $res = (new Migrator(Database::pdo(), BASE_PATH . '/migrations', $me['username']))->migrate();
+            $res = without_session(fn() => (new Migrator(Database::pdo(), BASE_PATH . '/migrations', $me['username']))->migrate());
             $_SESSION['upd_run']['migrated'] = $res['ran'];
             if (!$res['ok']) {
                 return update_fail($upd, $me, 'โค้ดอัปเดตแล้ว แต่ปรับฐานข้อมูลไม่สำเร็จ: ' . $res['error'] . ' — ไปที่เมนู Migrations', '');
@@ -53,6 +55,17 @@ function update_step(SelfUpdate $upd, string $step, array $me): array
             return ['ok' => true, 'msg' => 'เสร็จสิ้น'];
     }
     return ['ok' => false, 'error' => 'ไม่รู้จักขั้นตอนนี้'];
+}
+
+/** ปล่อย session ระหว่างรัน git/migration (แท็บอื่นของผู้ดูแลจะได้ไม่ค้าง) แล้วเปิดกลับมาเพื่อเก็บผล */
+function without_session(callable $fn)
+{
+    session_write_close();
+    try {
+        return $fn();
+    } finally {
+        session_start();
+    }
 }
 
 function update_fail(SelfUpdate $upd, array $me, string $error, string $output): array
@@ -74,6 +87,17 @@ if (is_post()) {
             exit;
         }
         flash('err', $why);
+        redirect($back);
+    }
+    // ทีละคำขอเท่านั้น — กันสองแท็บ/สองคนรัน git พร้อมกัน (ล็อกปล่อยเองเมื่อจบคำขอ)
+    if (in_array($act, ['step', 'check', 'run'], true) && !($lock = $upd->lock())) {
+        $busyMsg = 'มีการตรวจหรืออัปเดตอื่นกำลังทำงานอยู่ กรุณารอสักครู่แล้วลองใหม่';
+        if ($act === 'step') {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => false, 'error' => $busyMsg], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        flash('err', $busyMsg);
         redirect($back);
     }
     if ($act === 'step') {   // เรียกจาก JavaScript ทีละขั้น

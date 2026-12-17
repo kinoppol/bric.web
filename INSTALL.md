@@ -132,7 +132,24 @@ API key เก็บแบบเข้ารหัส AES-256-GCM ด้วย�
   - ครั้งต่อไปถ้าจะใช้ git เอง ให้รันด้วย `sudo -u www-data git pull`
 - ออกเน็ตไปหา GitHub ได้
 - ถ้าเป็น repo ส่วนตัว ให้ใช้ deploy key แบบอ่านอย่างเดียว
-- timeout ของ nginx/php-fpm ไม่น้อยกว่า 300 วินาที
+- timeout ของ nginx/php-fpm ไม่น้อยกว่า 300 วินาที (`fastcgi_read_timeout 300s;`, `request_terminate_timeout = 300`)
+- RHEL/Rocky/Alma ที่เปิด SELinux: `setsebool -P httpd_can_network_connect 1` และ `chcon -R -t httpd_sys_rw_content_t <โฟลเดอร์>`
+- ถ้า unit ของ php-fpm/apache มี `PrivateNetwork=yes`, `ProtectSystem=strict` หรือ `IPAddressDeny=` ต้องยกเว้นโฟลเดอร์โปรเจ็กต์และอนุญาตเครือข่ายขาออก
+
+ระหว่างทำงานระบบจะล็อกไว้ (`storage/logs/self-update.lock`) จึงตรวจ/อัปเดตได้ทีละคำขอ และไม่ล็อก session ไว้ แท็บอื่นของผู้ดูแลจึงใช้งานต่อได้
+
+**สคริปต์ตรวจความพร้อม** (รันด้วย root และแก้ `APP`/`WEB` ให้ตรงกับเซิร์ฟเวอร์):
+```bash
+APP=/var/www/bric.web
+WEB=www-data
+echo "== git";      sudo -u $WEB git --version
+echo "== .git";     test -d $APP/.git && echo OK || echo "ไม่พบ .git"
+echo "== ไฟล์ที่ไม่ใช่ของ $WEB"; find $APP -not -user $WEB -not -path "$APP/storage/*" -not -path "$APP/uploads/*" | head
+echo "== DNS";      sudo -u $WEB getent hosts github.com
+echo "== fetch";    sudo -u $WEB env GIT_TERMINAL_PROMPT=0 git -c safe.directory=$APP -C $APP fetch --dry-run origin && echo OK
+echo "== upstream"; sudo -u $WEB git -c safe.directory=$APP -C $APP rev-parse --abbrev-ref '@{u}'
+```
+ถ้า "ไฟล์ที่ไม่ใช่ของ www-data" มีรายการ ให้แก้ด้วย `chown -R $WEB:$WEB $APP` ส่วน `proc_open` ให้ดูจาก `disable_functions` ในหน้า phpinfo() (php.ini ของ FPM/Apache ไม่ใช่ CLI)
 
 ปิดฟีเจอร์ได้ด้วย `'app' => ['self_update' => false]` ใน `config/config.php` ประวัติการอัปเดตเก็บใน `storage/logs/self-update.log`
 
